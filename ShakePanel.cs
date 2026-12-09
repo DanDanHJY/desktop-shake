@@ -6,6 +6,7 @@ using System.Globalization;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Security;
+using System.Threading;
 using System.Windows.Forms;
 
 internal sealed class ShakePanel : Form
@@ -13,19 +14,35 @@ internal sealed class ShakePanel : Form
     private const int HotkeyIdA = 1;
     private const int HotkeyIdB = 2;
     private readonly ShakeEffect effect = new ShakeEffect();
-    private readonly ComboBox modifierBox = Choice("组合键", 26, 275, 160, 1);
-    private readonly ComboBox keyBox = Choice("主键", 194, 275, 64, 2);
-    private readonly Label status;
+    private readonly PokeClient relay = new PokeClient();
+    private readonly NotifyIcon tray;
+    private readonly ContextMenuStrip trayMenu;
+    private readonly ToolStripMenuItem quietMenu;
+    private readonly EventWaitHandle showRequest;
+    private readonly System.Windows.Forms.Timer showTimer = new System.Windows.Forms.Timer { Interval = 200 };
     private int activeId;
     private ShakeHotkey active;
+    private ShakeHotkey selected;
+    private string hotkeyStatus;
+    private string relayStatus = "尚未配置联机服务";
+    private bool? receiveChoice;
+    private bool hintSeen;
+    private bool exiting;
     private bool updateBusy;
 
-    internal ShakePanel()
+    internal event Action SettingsChanged;
+    internal ShakeHotkey SelectedHotkey { get { return selected; } }
+    internal string HotkeyStatus { get { return hotkeyStatus; } }
+    internal string RelayStatus { get { return relayStatus; } }
+    internal bool IsQuiet { get { return receiveChoice != true; } }
+
+    internal ShakePanel(EventWaitHandle showRequest)
     {
+        this.showRequest = showRequest;
         AutoScaleDimensions = new SizeF(96, 96);
         AutoScaleMode = AutoScaleMode.Dpi;
         Text = OnlineUpdate.ProductName;
-        ClientSize = new Size(456, 429);
+        ClientSize = new Size(360, 170);
         StartPosition = FormStartPosition.CenterScreen;
         FormBorderStyle = FormBorderStyle.FixedSingle;
         MaximizeBox = false;
@@ -33,19 +50,7 @@ internal sealed class ShakePanel : Form
 
         bool highContrast = SystemInformation.HighContrast;
         BackColor = highContrast ? SystemColors.Window : Color.FromArgb(245, 248, 253);
-        ForeColor = highContrast ? SystemColors.WindowText : Color.FromArgb(23, 36, 61);
-        Color muted = highContrast ? ForeColor : Color.FromArgb(74, 88, 112);
-
-        var header = new Panel
-        {
-            Bounds = new Rectangle(0, 0, 456, 109),
-            BackColor = highContrast ? SystemColors.Window : Color.FromArgb(20, 34, 60),
-            ForeColor = highContrast ? ForeColor : Color.White
-        };
-        header.Controls.Add(LabelAt("桌面震动工具", 26, 16, 404, 19, 9f));
-        header.Controls.Add(LabelAt(OnlineUpdate.ProductName, 26, 38, 404, 52, 23f, FontStyle.Bold));
-
-        var poke = ButtonAt("戳一戳", 26, 126, 404, 60, 0);
+        var poke = ButtonAt("戳一戳", 24, 24, 312, 74, 0);
         poke.Font = new Font(Font.FontFamily, 15f, FontStyle.Bold);
         if (!highContrast)
         {
@@ -54,55 +59,54 @@ internal sealed class ShakePanel : Form
             poke.BackColor = Color.FromArgb(38, 82, 189);
             poke.ForeColor = Color.White;
         }
-        poke.Click += delegate { Play(); };
-        var description = LabelAt("所有屏幕轻晃约半秒，按 Esc 可提前停止。", 26, 194, 404, 24, 9f);
-        description.ForeColor = muted;
-
-        var shortcutTitle = LabelAt("全局快捷键", 26, 230, 404, 24, 11f, FontStyle.Bold);
-        var shortcutHint = LabelAt("仅在面板打开或最小化时有效。", 26, 252, 404, 20, 9f);
-        shortcutHint.ForeColor = muted;
-        modifierBox.Items.AddRange(ShakeHotkey.ModifierLabels);
-        keyBox.FormattingEnabled = true;
-        keyBox.Format += delegate(object sender, ListControlConvertEventArgs args)
-        {
-            args.Value = ShakeHotkey.DisplayKey((Keys)args.ListItem);
-        };
-        for (Keys key = Keys.A; key <= Keys.Z; key++)
-            keyBox.Items.Add(key);
-        for (Keys key = Keys.D0; key <= Keys.D9; key++)
-            keyBox.Items.Add(key);
-        for (Keys key = Keys.F1; key <= Keys.F11; key++)
-            keyBox.Items.Add(key);
-        SelectHotkey(new ShakeHotkey(ShakeHotkey.ModifierOptions[0], Keys.P));
-
-        var save = ButtonAt("保存", 268, 273, 78, 28, 3);
-        var disable = ButtonAt("停用", 352, 273, 78, 28, 4);
-        save.Click += delegate { ChangeHotkey(new ShakeHotkey(
-            ShakeHotkey.ModifierOptions[modifierBox.SelectedIndex], (Keys)keyBox.SelectedItem)); };
-        disable.Click += delegate { ChangeHotkey(default(ShakeHotkey)); };
-        status = LabelAt("", 26, 314, 404, 54, 9f);
-        status.ForeColor = muted;
-        status.AccessibleRole = AccessibleRole.StatusBar;
-
-        var version = LabelAt("当前版本 " + OnlineUpdate.CurrentVersion, 26, 381, 270, 28, 9f);
-        version.ForeColor = muted;
-        var update = ButtonAt("检查更新", 323, 377, 107, 30, 5);
+        poke.Click += delegate { SendPoke(); };
+        var update = ButtonAt("检查更新", 24, 112, 150, 34, 1);
         update.Click += delegate { CheckForUpdates(update); };
-
-        Controls.AddRange(new Control[] { header, poke, description, shortcutTitle, shortcutHint,
-            modifierBox, keyBox, save, disable, status, version, update });
+        var settings = ButtonAt("设置", 186, 112, 150, 34, 2);
+        settings.Click += delegate { OpenSettings(); };
+        Controls.AddRange(new Control[] { poke, update, settings });
         ActiveControl = poke;
+
+        trayMenu = new ContextMenuStrip();
+        trayMenu.Items.Add("戳一戳", null, delegate { SendPoke(); });
+        quietMenu = new ToolStripMenuItem("免打扰");
+        quietMenu.Click += delegate { ChangeQuiet(!IsQuiet); };
+        trayMenu.Items.Add(quietMenu);
+        trayMenu.Items.Add("打开面板", null, delegate { OpenPanel(); });
+        trayMenu.Items.Add("打开设置", null, delegate { OpenSettings(); });
+        trayMenu.Items.Add(new ToolStripSeparator());
+        trayMenu.Items.Add("退出", null, delegate { Quit(); });
+        tray = new NotifyIcon { Text = OnlineUpdate.ProductName, Icon = SystemIcons.Application,
+            ContextMenuStrip = trayMenu };
+        tray.MouseDoubleClick += delegate(object sender, MouseEventArgs args)
+        {
+            if (args.Button == MouseButtons.Left)
+                OpenPanel();
+        };
+        showTimer.Tick += delegate
+        {
+            if (showRequest.WaitOne(0))
+                OpenPanel();
+        };
+        relay.Poked += Play;
+        relay.Paused += delegate { Notify("全员广播已临时暂停。"); };
+        relay.StateChanged += SetRelayStatus;
     }
 
-    protected override void OnShown(EventArgs args)
+    internal void Start(bool background)
     {
-        base.OnShown(args);
+        if (!IsHandleCreated)
+            CreateHandle();
+        tray.Visible = true;
+        showTimer.Start();
+        selected = new ShakeHotkey(ShakeHotkey.ModifierOptions[0], Keys.P);
+        ShowHotkeyStatus();
         WithSettingsErrors(delegate
         {
             ShakeHotkey saved = ShakeHotkey.Load();
             if (saved.Enabled)
             {
-                SelectHotkey(saved);
+                selected = saved;
                 if (!TryRegister(HotkeyIdA, saved))
                     return;
                 active = saved;
@@ -110,15 +114,116 @@ internal sealed class ShakePanel : Form
             }
             ShowHotkeyStatus();
         });
+        WithSettingsErrors(delegate { receiveChoice = HeeloPreferences.ReadReceiveChoice(); });
+        WithSettingsErrors(delegate { hintSeen = HeeloPreferences.HasSeenTrayHint(); });
+        PublishSettings();
+        if (receiveChoice == null || (!background && activeId == 0))
+            OpenPanel();
+        if (receiveChoice == null)
+        {
+            bool receive = MessageBox.Show(this,
+                "任何在线的 Heelo 用户都可以戳你。是否接收？\n\n选择「否」会开启免打扰；你仍然可以戳别人。",
+                Text, MessageBoxButtons.YesNo, MessageBoxIcon.Information, MessageBoxDefaultButton.Button2) == DialogResult.Yes;
+            ChangeQuiet(!receive);
+        }
+        WithSettingsErrors(delegate
+        {
+            Uri endpoint = HeeloPreferences.ReadRelayAddress(AppDomain.CurrentDomain.BaseDirectory);
+            if (endpoint != null)
+                relay.Start(endpoint);
+        });
     }
 
-    private void SelectHotkey(ShakeHotkey shortcut)
+    private void OpenPanel()
     {
-        modifierBox.SelectedIndex = Array.IndexOf(ShakeHotkey.ModifierOptions, shortcut.Modifiers);
-        keyBox.SelectedItem = shortcut.Key;
+        if (exiting)
+            return;
+        if (!Visible)
+            Show();
+        if (WindowState == FormWindowState.Minimized)
+            WindowState = FormWindowState.Normal;
+        Activate();
     }
 
-    private void ChangeHotkey(ShakeHotkey next)
+    private void OpenSettings()
+    {
+        OpenPanel();
+        if (!Enabled)
+            return;
+        using (var settings = new SettingsPanel(this))
+            settings.ShowDialog(this);
+    }
+
+    internal void ChangeQuiet(bool quiet)
+    {
+        WithSettingsErrors(delegate
+        {
+            HeeloPreferences.SaveReceiveChoice(!quiet);
+            receiveChoice = !quiet;
+            if (quiet)
+                effect.Stop();
+            PublishSettings();
+        });
+    }
+
+    internal bool StartsWithWindows()
+    {
+        bool enabled = false;
+        WithSettingsErrors(delegate { enabled = HeeloPreferences.StartsWithWindows(Application.ExecutablePath); });
+        return enabled;
+    }
+
+    internal bool SetStartup(bool enabled)
+    {
+        bool saved = false;
+        WithSettingsErrors(delegate
+        {
+            HeeloPreferences.SetStartup(Application.ExecutablePath, enabled);
+            saved = true;
+        });
+        return saved;
+    }
+
+    private void SetRelayStatus(string value)
+    {
+        if (!exiting)
+        {
+            relayStatus = value;
+            PublishSettings();
+        }
+    }
+
+    private void PublishSettings()
+    {
+        quietMenu.Checked = IsQuiet;
+        tray.Text = "Heelo · " + (IsQuiet ? "免打扰" : (relayStatus == "已连接" ? "已连接" : "未连接"));
+        if (SettingsChanged != null)
+            SettingsChanged();
+    }
+
+    private async void SendPoke()
+    {
+        if (!exiting && !await relay.Send() && !exiting)
+            Notify("未发送：联机服务未连接或暂时繁忙。");
+    }
+
+    private void Notify(string text)
+    {
+        tray.ShowBalloonTip(3000, Text, text, ToolTipIcon.Info);
+    }
+
+    private void Quit()
+    {
+        if (updateBusy)
+        {
+            Notify("正在检查或下载更新，请稍后退出。");
+            return;
+        }
+        exiting = true;
+        Close();
+    }
+
+    internal void ChangeHotkey(ShakeHotkey next)
     {
         if (next.Enabled && active.Modifiers == next.Modifiers && active.Key == next.Key)
         {
@@ -147,6 +252,8 @@ internal sealed class ShakePanel : Form
             ReleaseHotkey(activeId);
             active = next;
             activeId = nextId;
+            if (next.Enabled)
+                selected = next;
             ShowHotkeyStatus();
         });
     }
@@ -159,9 +266,10 @@ internal sealed class ShakePanel : Form
             return true;
 
         int error = Marshal.GetLastWin32Error();
-        status.Text = shortcut + (error == AlreadyRegistered
+        hotkeyStatus = shortcut + (error == AlreadyRegistered
             ? " 已被占用，请换一个组合。"
             : " 无法注册：" + new Win32Exception(error).Message) + "\n" + ActiveStatus();
+        PublishSettings();
         return false;
     }
 
@@ -178,7 +286,8 @@ internal sealed class ShakePanel : Form
 
     private void ShowHotkeyStatus()
     {
-        status.Text = ActiveStatus();
+        hotkeyStatus = ActiveStatus();
+        PublishSettings();
     }
 
     private void WithSettingsErrors(Action action)
@@ -192,11 +301,15 @@ internal sealed class ShakePanel : Form
 
     private void SettingsError(Exception error)
     {
-        status.Text = "无法读取或保存快捷键设置：" + error.Message + "\n" + ActiveStatus();
+        hotkeyStatus = "无法读取或保存设置：" + error.Message + "\n" + ActiveStatus();
+        Notify("无法读取或保存设置：" + error.Message);
+        PublishSettings();
     }
 
     private void Play()
     {
+        if (IsQuiet || exiting)
+            return;
         try { effect.Start(); }
         catch (Win32Exception error) { PlaybackError(error); }
         catch (InvalidOperationException error) { PlaybackError(error); }
@@ -204,8 +317,7 @@ internal sealed class ShakePanel : Form
 
     private void PlaybackError(Exception error)
     {
-        MessageBox.Show(this, "无法播放桌面震动。\n\n" + error.Message, Text,
-            MessageBoxButtons.OK, MessageBoxIcon.Error);
+        Notify("无法播放桌面震动：" + error.Message);
     }
 
     private void CheckForUpdates(Button button)
@@ -258,7 +370,7 @@ internal sealed class ShakePanel : Form
                     if (!started)
                         OnlineUpdate.Cleanup(directory, id);
                 }
-            }, delegate(Guid id) { Close(); });
+            }, delegate(Guid id) { Quit(); });
         });
     }
 
@@ -286,8 +398,23 @@ internal sealed class ShakePanel : Form
     protected override void OnFormClosing(FormClosingEventArgs args)
     {
         base.OnFormClosing(args);
-        if (updateBusy && args.CloseReason == CloseReason.UserClosing)
-            args.Cancel = true;
+        if (exiting || args.CloseReason != CloseReason.UserClosing)
+            return;
+        args.Cancel = true;
+        Hide();
+        if (!hintSeen)
+        {
+            hintSeen = true;
+            Notify("已收起到系统托盘，快捷键仍然有效。要关闭程序，请在托盘菜单中选择「退出」。");
+            WithSettingsErrors(HeeloPreferences.MarkTrayHintSeen);
+        }
+    }
+
+    protected override void OnFormClosed(FormClosedEventArgs args)
+    {
+        exiting = true;
+        base.OnFormClosed(args);
+        Application.ExitThread();
     }
 
     protected override void WndProc(ref Message message)
@@ -296,7 +423,7 @@ internal sealed class ShakePanel : Form
         if (message.Msg == WmHotkey && activeId != 0 && message.WParam.ToInt32() == activeId)
         {
             if (active.Matches(message.LParam))
-                Play();
+                SendPoke();
             return;
         }
         base.WndProc(ref message);
@@ -308,7 +435,13 @@ internal sealed class ShakePanel : Form
         {
             if (disposing && !IsDisposed)
             {
+                exiting = true;
+                showTimer.Dispose();
+                relay.Dispose();
                 effect.Dispose();
+                tray.Visible = false;
+                tray.Dispose();
+                trayMenu.Dispose();
                 if (IsHandleCreated)
                     ReleaseHotkey(activeId);
             }
@@ -319,23 +452,10 @@ internal sealed class ShakePanel : Form
         }
     }
 
-    private Label LabelAt(string text, int x, int y, int width, int height, float points,
-        FontStyle style = FontStyle.Regular)
-    {
-        return new Label { Text = text, Bounds = new Rectangle(x, y, width, height),
-            Font = new Font(Font.FontFamily, points, style) };
-    }
-
-    private static Button ButtonAt(string text, int x, int y, int width, int height, int index)
+    internal static Button ButtonAt(string text, int x, int y, int width, int height, int index)
     {
         return new Button { Text = text, Bounds = new Rectangle(x, y, width, height),
             TabIndex = index, UseVisualStyleBackColor = true };
-    }
-
-    private static ComboBox Choice(string name, int x, int y, int width, int index)
-    {
-        return new ComboBox { AccessibleName = name, Location = new Point(x, y), Width = width,
-            DropDownStyle = ComboBoxStyle.DropDownList, TabIndex = index };
     }
 
     [DllImport("user32.dll", SetLastError = true)]
