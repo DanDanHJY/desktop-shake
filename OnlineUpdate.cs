@@ -5,10 +5,13 @@ using System.Net;
 using System.Security.Cryptography;
 using System.Text;
 
+[assembly: System.Reflection.AssemblyProduct(OnlineUpdate.ProductName)]
+
 internal sealed class OnlineUpdate
 {
+    internal const string ProductName = "Heelo";
     internal const string AppName = "DesktopShake.exe";
-    internal const string CurrentVersion = "1.1.0.0";
+    internal const string CurrentVersion = "1.1.1.0";
     internal const string InstallerName = "DesktopShake.Update.exe";
     internal const string ConfigName = "DesktopShake.update.config";
     internal const string AppMutex = @"Local\DesktopShake.CB18CD90";

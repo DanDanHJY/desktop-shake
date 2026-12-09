@@ -39,7 +39,7 @@ try {
     New-Item -ItemType Directory -Force -Path $output | Out-Null
     $config = Join-Path $output 'DesktopShake.update.config'
     $manifest = Join-Path $output 'release.txt'
-    $archive = Join-Path $output "DesktopShake-$version-windows.zip"
+    $archive = Join-Path $output "Heelo-$version-windows.zip"
     [IO.File]::WriteAllLines($config, [string[]]@(
         "$baseUrl/latest/download/release.txt"
         [Convert]::ToBase64String($publicKey.Modulus)

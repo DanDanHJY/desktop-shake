@@ -1,6 +1,6 @@
-# Desktop Shake · 桌面震一下
+# Heelo · 桌面震一下
 
-1. 双击桌面上的 **Desktop Shake** 快捷方式打开控制面板，点 **戳一戳**。所有显示器会同步轻晃约半秒，按 **Esc** 可提前停止。
+1. 双击桌面上的 **Heelo** 快捷方式打开控制面板，点 **戳一戳**。所有显示器会同步轻晃约半秒，按 **Esc** 可提前停止。
 2. 在 **全局快捷键** 中选好组合键和主键，再点 **保存**。即使正在使用别的软件，或面板已最小化，也可以用这个组合触发。若组合已被占用，请换一个；原有快捷键仍然有效。
 3. 快捷键默认关闭。点 **停用** 可清除已保存的组合。关闭面板会结束程序并释放快捷键；下次打开会恢复已保存的设置。工具不随系统启动。
 
@@ -14,7 +14,7 @@
 .\build.ps1 -InstallShortcut
 ```
 
-使用 Windows 自带的 .NET Framework 编译器，无需管理员权限或额外软件包。省略 `-InstallShortcut` 可只在 `build` 目录生成主程序和更新组件。双击 `DesktopShake.exe` 可打开面板。快捷方式不会覆盖其他同名条目。若移动了工具目录，先删除旧快捷方式，再运行上面的命令。
+使用 Windows 自带的 .NET Framework 编译器，无需管理员权限或额外软件包。省略 `-InstallShortcut` 可只在 `build` 目录生成主程序和更新组件。双击 `DesktopShake.exe` 可打开 Heelo。使用 `-InstallShortcut` 时，如果旧的 **Desktop Shake** 快捷方式指向此安装，会将其改名为 **Heelo**；不会覆盖其他同名条目。若移动了工具目录，先删除旧快捷方式，再运行上面的命令。
 
 ## 在线更新
 
@@ -22,7 +22,7 @@
 
 分发时将 `DesktopShake.exe` 和 `DesktopShake.Update.exe` 放在同一个用户可写的目录。更新只替换主程序；更新组件和配置可随初始安装包分发，如需更新这两者则重新分发安装包。
 
-从 GitHub Releases 下载时，请选择 `DesktopShake-版本号-windows.zip`，完整解压后运行 `DesktopShake.exe`。单独的 EXE 是给更新器下载的，不是完整安装包。
+从 GitHub Releases 下载时，请选择 `Heelo-版本号-windows.zip`（旧版本使用 `DesktopShake-版本号-windows.zip`），完整解压后运行 `DesktopShake.exe`。内部文件保留旧名称，以便原有安装继续自更新。单独的 EXE 是给更新器下载的，不是完整安装包。
 
 ### 发布到 GitHub Releases
 
@@ -48,4 +48,4 @@
 
 3. 发布 `release.txt` 到配置中的清单地址，确认两个地址都能直接下载文件。客户端只安装比本机更新、签名和文件哈希均通过验证的版本。
 
-卸载时可以先在面板中点 **停用** 清除已保存的组合，再关闭面板，删除 **Desktop Shake** 快捷方式和两个可执行文件；如已配置更新源，一并删除 `DesktopShake.update.config`。
+卸载时可以先在面板中点 **停用** 清除已保存的组合，再关闭面板，删除 **Heelo** 快捷方式和两个可执行文件；如已配置更新源，一并删除 `DesktopShake.update.config`。

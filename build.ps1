@@ -18,13 +18,13 @@ New-Item -ItemType Directory -Force -Path $outputDirectory | Out-Null
     (Join-Path $root 'DesktopShake.cs') (Join-Path $root 'ScreenFrame.cs') `
     (Join-Path $root 'ShakePanel.cs') (Join-Path $root 'ShakeHotkey.cs') (Join-Path $root 'OnlineUpdate.cs')
 if ($LASTEXITCODE -ne 0) {
-    throw "Desktop Shake build failed (exit code $LASTEXITCODE)."
+    throw "Heelo build failed (exit code $LASTEXITCODE)."
 }
 & $compiler /nologo /target:winexe /optimize+ /warnaserror+ /codepage:65001 `
     /reference:System.Windows.Forms.dll "/out:$installer" `
     (Join-Path $root 'UpdateInstaller.cs') (Join-Path $root 'OnlineUpdate.cs')
 if ($LASTEXITCODE -ne 0) {
-    throw "Desktop Shake updater build failed (exit code $LASTEXITCODE)."
+    throw "Heelo updater build failed (exit code $LASTEXITCODE)."
 }
 Write-Output "Built: $exe"
 Write-Output "Built: $installer"
@@ -35,7 +35,7 @@ if ($InstallShortcut) {
         throw 'The current user desktop directory is unavailable.'
     }
 
-    $linkPath = Join-Path $desktop 'Desktop Shake.lnk'
+    $linkPath = Join-Path $desktop 'Heelo.lnk'
     $shell = New-Object -ComObject WScript.Shell
     if (Test-Path -LiteralPath $linkPath) {
         if (-not (Test-Path -LiteralPath $linkPath -PathType Leaf)) {
@@ -49,10 +49,23 @@ if ($InstallShortcut) {
         return
     }
 
+    $legacyPath = Join-Path $desktop 'Desktop Shake.lnk'
+    if (Test-Path -LiteralPath $legacyPath -PathType Leaf) {
+        $legacy = $shell.CreateShortcut($legacyPath)
+        if ($legacy.TargetPath -eq $exe -and -not $legacy.Arguments) {
+            [IO.File]::Move($legacyPath, $linkPath)
+            $renamed = $shell.CreateShortcut($linkPath)
+            $renamed.Description = 'Open the Heelo control panel.'
+            $renamed.Save()
+            Write-Output "Renamed shortcut: $linkPath"
+            return
+        }
+    }
+
     $shortcut = $shell.CreateShortcut($linkPath)
     $shortcut.TargetPath = $exe
     $shortcut.WorkingDirectory = $outputDirectory
-    $shortcut.Description = 'Open the Desktop Shake control panel.'
+    $shortcut.Description = 'Open the Heelo control panel.'
     $shortcut.Save()
     Write-Output "Installed: $linkPath"
 }

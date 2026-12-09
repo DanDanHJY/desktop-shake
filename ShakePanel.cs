@@ -24,7 +24,7 @@ internal sealed class ShakePanel : Form
     {
         AutoScaleDimensions = new SizeF(96, 96);
         AutoScaleMode = AutoScaleMode.Dpi;
-        Text = "Desktop Shake · 桌面震一下";
+        Text = OnlineUpdate.ProductName;
         ClientSize = new Size(456, 429);
         StartPosition = FormStartPosition.CenterScreen;
         FormBorderStyle = FormBorderStyle.FixedSingle;
@@ -42,8 +42,8 @@ internal sealed class ShakePanel : Form
             BackColor = highContrast ? SystemColors.Window : Color.FromArgb(20, 34, 60),
             ForeColor = highContrast ? ForeColor : Color.White
         };
-        header.Controls.Add(LabelAt("D E S K T O P   S H A K E", 26, 16, 404, 19, 9f));
-        header.Controls.Add(LabelAt("桌面震一下", 26, 38, 404, 52, 23f, FontStyle.Bold));
+        header.Controls.Add(LabelAt("桌面震动工具", 26, 16, 404, 19, 9f));
+        header.Controls.Add(LabelAt(OnlineUpdate.ProductName, 26, 38, 404, 52, 23f, FontStyle.Bold));
 
         var poke = ButtonAt("戳一戳", 26, 126, 404, 60, 0);
         poke.Font = new Font(Font.FontFamily, 15f, FontStyle.Bold);

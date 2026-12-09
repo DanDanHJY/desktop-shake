@@ -8,6 +8,8 @@ using System.Security.Cryptography;
 using System.Threading;
 using System.Windows.Forms;
 
+[assembly: System.Reflection.AssemblyTitle(OnlineUpdate.ProductName + " Updater")]
+
 internal static class UpdateInstaller
 {
     [STAThread]
@@ -21,7 +23,7 @@ internal static class UpdateInstaller
             if (args.Length != 3 || !Guid.TryParseExact(args[0], "N", out id) ||
                 !int.TryParse(args[1], NumberStyles.None, CultureInfo.InvariantCulture, out parentId) ||
                 !long.TryParse(args[2], NumberStyles.None, CultureInfo.InvariantCulture, out parentStart))
-                throw new FormatException("请从 Desktop Shake 的「检查更新」按钮启动安装。");
+                throw new FormatException("请从 " + OnlineUpdate.ProductName + " 的「检查更新」按钮启动安装。");
             Apply(AppDomain.CurrentDomain.BaseDirectory, id, parentId, parentStart);
         }
         catch (IOException error) { ShowError(error); }
@@ -98,6 +100,6 @@ internal static class UpdateInstaller
     {
         Environment.ExitCode = 1;
         MessageBox.Show("无法完成更新。请从桌面快捷方式重新打开，或在更新目录中检查备份。\n\n" +
-            error.Message, "Desktop Shake", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            error.Message, OnlineUpdate.ProductName, MessageBoxButtons.OK, MessageBoxIcon.Error);
     }
 }

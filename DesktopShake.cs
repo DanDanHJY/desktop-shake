@@ -8,6 +8,7 @@ using System.Threading;
 using System.Windows.Forms;
 
 [assembly: System.Reflection.AssemblyFileVersion(OnlineUpdate.CurrentVersion)]
+[assembly: System.Reflection.AssemblyTitle(OnlineUpdate.ProductName)]
 
 internal static class DesktopShake
 {
@@ -46,7 +47,7 @@ internal static class DesktopShake
     private static void ShowError(Exception error)
     {
         Environment.ExitCode = 1;
-        MessageBox.Show("桌面震动工具遇到错误。\n\n" + error.Message, "Desktop Shake",
+        MessageBox.Show("桌面震动工具遇到错误。\n\n" + error.Message, OnlineUpdate.ProductName,
             MessageBoxButtons.OK, MessageBoxIcon.Error);
     }
 }
