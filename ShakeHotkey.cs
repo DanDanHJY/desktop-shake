@@ -6,7 +6,7 @@ using Microsoft.Win32;
 
 internal struct ShakeHotkey
 {
-    private const string SettingsPath = @"Software\DesktopShake";
+    private const string SettingsPath = HeeloPreferences.RegistryPath;
     private const string SettingName = "Hotkey";
     private const uint Alt = 1;
     private const uint Control = 2;

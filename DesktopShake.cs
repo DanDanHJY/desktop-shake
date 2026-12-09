@@ -13,21 +13,36 @@ using System.Windows.Forms;
 internal static class DesktopShake
 {
     [STAThread]
-    private static void Main()
+    private static void Main(string[] args)
     {
+        bool background = Array.IndexOf(args, "--background") >= 0;
         bool firstInstance;
+        using (var showPanel = new EventWaitHandle(false, EventResetMode.AutoReset, OnlineUpdate.AppMutex + ".Show"))
         using (var instance = new Mutex(true, OnlineUpdate.AppMutex, out firstInstance))
         {
             if (!firstInstance)
+            {
+                if (!background)
+                    showPanel.Set();
                 return;
+            }
 
             try
             {
                 Application.SetUnhandledExceptionMode(UnhandledExceptionMode.ThrowException);
                 Application.EnableVisualStyles();
                 Application.SetCompatibleTextRenderingDefault(false);
-                using (var panel = new ShakePanel())
-                    Application.Run(panel);
+                using (var panel = new ShakePanel(showPanel))
+                {
+                    EventHandler start = null;
+                    start = delegate
+                    {
+                        Application.Idle -= start;
+                        panel.Start(background);
+                    };
+                    Application.Idle += start;
+                    Application.Run();
+                }
             }
             catch (Win32Exception error)
             {
@@ -70,7 +85,12 @@ internal sealed class ShakeEffect : IDisposable
     internal void Start()
     {
         if (clock.IsRunning)
+        {
+            clock.Restart();
+            foreach (ShakeOverlay overlay in overlays)
+                overlay.SetOffset(Point.Empty);
             return;
+        }
 
         if (!SystemInformation.UserInteractive)
             throw new InvalidOperationException("当前没有可用的交互式桌面。");
@@ -128,7 +148,7 @@ internal sealed class ShakeEffect : IDisposable
             overlay.SetOffset(offset);
     }
 
-    private void Stop()
+    internal void Stop()
     {
         timer.Stop();
         clock.Reset();

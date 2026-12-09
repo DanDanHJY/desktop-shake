@@ -16,7 +16,8 @@ New-Item -ItemType Directory -Force -Path $outputDirectory | Out-Null
     /reference:System.Drawing.dll /reference:System.Windows.Forms.dll `
     "/win32manifest:$(Join-Path $root 'DesktopShake.manifest')" "/out:$exe" `
     (Join-Path $root 'DesktopShake.cs') (Join-Path $root 'ScreenFrame.cs') `
-    (Join-Path $root 'ShakePanel.cs') (Join-Path $root 'ShakeHotkey.cs') (Join-Path $root 'OnlineUpdate.cs')
+    (Join-Path $root 'ShakePanel.cs') (Join-Path $root 'ShakeHotkey.cs') (Join-Path $root 'OnlineUpdate.cs') `
+    (Join-Path $root 'SettingsPanel.cs') (Join-Path $root 'HeeloPreferences.cs') (Join-Path $root 'PokeClient.cs')
 if ($LASTEXITCODE -ne 0) {
     throw "Heelo build failed (exit code $LASTEXITCODE)."
 }
