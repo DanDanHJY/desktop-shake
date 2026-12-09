@@ -1,0 +1,14 @@
+services:
+  - name: heelo-cross-network-test
+    type: web
+    runtime: node
+    branch: heelo-cross-network-test
+    rootDir: relay
+    plan: free
+    buildCommand: npm ci
+    startCommand: npm start
+    healthCheckPath: /health
+    autoDeployTrigger: 'off'
+    envVars:
+      - key: HOST
+        value: '0.0.0.0'

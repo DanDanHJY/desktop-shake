@@ -1,2 +1,5 @@
 /build/
 /DesktopShake.update.config
+/Heelo.relay.config
+/relay/node_modules/
+/relay/.paused
