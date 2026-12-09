@@ -56,7 +56,7 @@ internal sealed class ShakePanel : Form
         {
             poke.FlatStyle = FlatStyle.Flat;
             poke.FlatAppearance.BorderSize = 0;
-            poke.BackColor = Color.FromArgb(38, 82, 189);
+            poke.BackColor = Color.FromArgb(194, 24, 91);
             poke.ForeColor = Color.White;
         }
         poke.Click += delegate { SendPoke(); };
