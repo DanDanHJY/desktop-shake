@@ -16,6 +16,8 @@ Create a **new** free web service from `heelo-v2-public` using Blueprint path `r
 
 ## Storage and deployment
 
+Supabase pooler and direct database connections trust the [official public Supabase Root 2021 CA](https://supabase-downloads.s3-ap-southeast-1.amazonaws.com/prod/ssl/prod-ca-2021.crt) bundled as `supabase-ca.pem` alongside Node's standard roots. Certificate and hostname verification stay enabled. An explicit `PG_CA_FILE` overrides this bundle. Review the certificate and test fingerprint on rotation (current expiry April 2021–April 2031).
+
 - Without `DATABASE_URL`, V2 creates `.data/relay-v2.sqlite` via built-in SQLite. Only literal `HOST=127.0.0.1` (default) or `HOST=::1` is accepted. Do not tunnel or proxy local SQLite. Protect the directory and backups. `PORT` defaults to 8766.
 - For PostgreSQL, supply `DATABASE_URL` through your secret manager: `postgresql://USER:PASSWORD@HOST:5432/postgres?sslmode=verify-full`. Percent-encode credentials. Use the Supabase direct DNS endpoint or **session** pooler (use the dashboard's host, role and port, typically 5432). Only optional `sslmode=verify-full` or `sslmode=require` is accepted; both and the default enforce certificate and hostname verification. For a private CA set `PG_CA_FILE` to the trusted CA bundle PEM path. No plaintext fallback. Never commit credentials.
 - Use a dedicated role with database CONNECT and CREATE for initialization, or pre-create `heelo_private` owned by that role. Tables and indexes initialize automatically; schema access is revoked from PUBLIC. Keep this schema out of Supabase exposed schemas; do not grant access to `anon` or `authenticated`. The relay uses one pooled DB connection, 5 s connect and 10 s statement timeouts.

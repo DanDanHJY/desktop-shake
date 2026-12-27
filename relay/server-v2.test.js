@@ -57,6 +57,17 @@ test('registration budget is shared across sockets and resets after one minute',
   await peer.register('新用户');
 });
 
+test('Supabase uses its public root without disabling TLS checks or changing other providers', () => {
+  const url = 'postgresql://user:example@aws-0-test.pooler.supabase.com:5432/postgres';
+  const { ssl } = postgresOptions(url);
+  assert.equal(ssl.rejectUnauthorized, true);
+  const cert = new (require('node:crypto').X509Certificate)(ssl.ca.at(-1));
+  assert.equal(cert.ca, true);
+  assert.equal(cert.fingerprint256, '80:70:25:AD:50:D4:ED:21:9D:2C:9C:7D:29:9C:00:4F:82:4E:B0:0C:F7:F6:5A:FE:F6:07:D0:7B:72:E6:CA:FA');
+  assert.equal(postgresOptions(url, 'custom').ssl.ca, 'custom');
+  assert.equal(postgresOptions(url.replace('.com', '.com.example.org')).ssl.ca, undefined);
+});
+
 test('SQLite is loopback-only; PG URL cannot weaken certificate validation', async () => {
   for (const host of ['0.0.0.0', '::', 'example.org']) await assert.rejects(startV2({ host, port: 0 }), /loopback/);
   const url = 'postgresql://role:p%40ss@db.example.org:5432/postgres';

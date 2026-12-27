@@ -1,5 +1,5 @@
 const { createHash, randomBytes, randomUUID } = require('node:crypto');
-const { mkdirSync } = require('node:fs');
+const { mkdirSync, readFileSync } = require('node:fs');
 const { dirname, join } = require('node:path');
 
 const SESSION_MS = 30 * 86400000;
@@ -27,6 +27,9 @@ function postgresOptions(url, ca) {
     if (key !== 'sslmode' || !['require', 'verify-full'].includes(value)) {
       throw Object.assign(new Error('Unsupported DATABASE_URL parameter'), { code: 'HEELO_DB_OPTIONS' });
     }
+  }
+  if (ca === undefined && /\.(pooler\.supabase\.com|supabase\.co)$/i.test(uri.hostname)) {
+    ca = [...require('node:tls').rootCertificates, readFileSync(join(__dirname, 'supabase-ca.pem'), 'utf8')];
   }
   // Do not pass connectionString: pg can replace the ssl object with URL options.
   return {
