@@ -217,12 +217,40 @@ async function startV2({ host = '127.0.0.1', port = 8766, databaseUrl, filename,
   };
 }
 
+function startupHint(error) {
+  switch (error && error.code) {
+    case 'HEELO_DB_MISSING': return '缺少 DATABASE_URL，请在 Render Environment 中配置。';
+    case 'HEELO_DB_URL': case 'ERR_INVALID_URL':
+      return 'DATABASE_URL 格式无效，请检查 Session pooler URI 和密码编码。';
+    case 'HEELO_DB_OPTIONS': return 'DATABASE_URL 包含不支持的参数，仅支持 sslmode=require 或 verify-full。';
+    case '28P01': case '28000': return '数据库认证失败，请检查 Session pooler 用户名及数据库密码。';
+    case '42501': return '数据库角色权限不足，无法初始化私有架构。';
+    case 'ENOTFOUND': case 'EAI_AGAIN': case 'ENETUNREACH': case 'ECONNREFUSED': case 'ETIMEDOUT':
+      return '无法连接数据库，请确认项目可用且使用 Session pooler（端口 5432）。';
+    case 'SELF_SIGNED_CERT_IN_CHAIN': case 'DEPTH_ZERO_SELF_SIGNED_CERT':
+    case 'UNABLE_TO_GET_ISSUER_CERT_LOCALLY': case 'UNABLE_TO_VERIFY_LEAF_SIGNATURE':
+    case 'ERR_TLS_CERT_ALTNAME_INVALID': case 'CERT_HAS_EXPIRED':
+      return '数据库 TLS 验证失败，请检查连接域名及受信任的 CA 配置。';
+    case 'EADDRINUSE': return '监听端口已被占用。';
+    case 'ERR_SOCKET_BAD_PORT': return '监听端口无效。';
+    case 'ENOENT': return '无法读取启动所需文件，请检查 PG_CA_FILE 或本地数据库路径。';
+    default:
+      if (error instanceof URIError) return 'DATABASE_URL 中的用户名、密码或库名编码无效。';
+      return '请检查数据库项目状态、Session pooler 和端口配置。';
+  }
+}
+
 if (require.main === module) {
   const { DATABASE_URL, PG_CA_FILE, HOST, PORT } = process.env;
-  Promise.resolve().then(() => startV2({ databaseUrl: DATABASE_URL, host: HOST, port: Number(PORT || 8766),
-    ca: DATABASE_URL && PG_CA_FILE ? readFileSync(PG_CA_FILE, 'utf8') : undefined }))
-    .then(({ port }) => console.log(`V2 listening on ${HOST || '127.0.0.1'}:${port}/v2`))
-    .catch(() => { console.error('V2 启动失败，请检查监听地址、端口和数据库配置'); process.exitCode = 1; });
+  Promise.resolve().then(() => {
+    const databaseUrl = DATABASE_URL?.trim();
+    if (!databaseUrl && HOST && !['127.0.0.1', '::1'].includes(HOST)) {
+      throw Object.assign(new Error('Missing DATABASE_URL'), { code: 'HEELO_DB_MISSING' });
+    }
+    return startV2({ databaseUrl, host: HOST, port: Number(PORT || 8766),
+      ca: databaseUrl && PG_CA_FILE ? readFileSync(PG_CA_FILE, 'utf8') : undefined });
+  }).then(({ port }) => console.log(`V2 listening on ${HOST || '127.0.0.1'}:${port}/v2`))
+    .catch(error => { console.error('V2 启动失败：' + startupHint(error)); process.exitCode = 1; });
 }
 
 module.exports = { startV2 };

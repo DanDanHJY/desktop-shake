@@ -16,14 +16,16 @@ class RequestError extends Error {
 }
 
 function postgresOptions(url, ca) {
-  const uri = new URL(url);
+  let uri;
+  try { uri = new URL(url); }
+  catch { throw Object.assign(new Error('Invalid DATABASE_URL'), { code: 'HEELO_DB_URL' }); }
   if (!['postgres:', 'postgresql:'].includes(uri.protocol) || !uri.hostname ||
       !uri.username || !uri.password || uri.pathname.length < 2 || uri.hash) {
-    throw new Error('Invalid DATABASE_URL');
+    throw Object.assign(new Error('Invalid DATABASE_URL'), { code: 'HEELO_DB_URL' });
   }
   for (const [key, value] of uri.searchParams) {
     if (key !== 'sslmode' || !['require', 'verify-full'].includes(value)) {
-      throw new Error('Unsupported DATABASE_URL parameter');
+      throw Object.assign(new Error('Unsupported DATABASE_URL parameter'), { code: 'HEELO_DB_OPTIONS' });
     }
   }
   // Do not pass connectionString: pg can replace the ssl object with URL options.
