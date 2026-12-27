@@ -1,0 +1,18 @@
+services:
+  - name: heelo-v2-accounts
+    type: web
+    runtime: node
+    branch: heelo-v2-public
+    rootDir: relay
+    plan: free
+    buildCommand: npm ci
+    startCommand: npm run start:v2
+    healthCheckPath: /health
+    autoDeployTrigger: 'off'
+    envVars:
+      - key: NODE_VERSION
+        value: '24.13.0'
+      - key: HOST
+        value: '0.0.0.0'
+      - key: DATABASE_URL
+        sync: false

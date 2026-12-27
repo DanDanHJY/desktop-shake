@@ -4,9 +4,11 @@
   "private": true,
   "scripts": {
     "start": "node server.js",
+    "start:v2": "node server-v2.js",
     "test": "node --test"
   },
   "dependencies": {
+    "pg": "^8.23.1",
     "ws": "^8.18.3"
   }
 }
