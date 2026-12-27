@@ -15,6 +15,9 @@ New-Item -ItemType Directory -Force -Path $outputDirectory | Out-Null
 & $compiler /nologo /target:winexe /optimize+ /warnaserror+ /codepage:65001 `
     /reference:System.Drawing.dll /reference:System.Windows.Forms.dll `
     "/win32manifest:$(Join-Path $root 'DesktopShake.manifest')" "/out:$exe" `
+    "/win32icon:$(Join-Path $root 'assets\Heelo.ico')" `
+    "/resource:$(Join-Path $root 'assets\desktop-pet.png'),Heelo.DesktopPet.png" `
+    (Join-Path $root 'DesktopPet.cs') `
     (Join-Path $root 'DesktopShake.cs') (Join-Path $root 'ScreenFrame.cs') `
     (Join-Path $root 'ShakePanel.cs') (Join-Path $root 'ShakeHotkey.cs') (Join-Path $root 'OnlineUpdate.cs') `
     (Join-Path $root 'SettingsPanel.cs') (Join-Path $root 'HeeloPreferences.cs') (Join-Path $root 'PokeClient.cs')

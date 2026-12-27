@@ -17,6 +17,7 @@ internal sealed class SettingsPanel : Form
     {
         this.owner = owner;
         Text = "Heelo 设置";
+        Icon = owner.Icon;
         AutoScaleDimensions = new SizeF(96, 96);
         AutoScaleMode = AutoScaleMode.Dpi;
         ClientSize = new Size(454, 288);

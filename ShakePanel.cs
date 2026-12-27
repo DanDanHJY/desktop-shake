@@ -18,6 +18,8 @@ internal sealed class ShakePanel : Form
     private readonly NotifyIcon tray;
     private readonly ContextMenuStrip trayMenu;
     private readonly ToolStripMenuItem quietMenu;
+    private readonly ToolStripMenuItem petMenu;
+    private DesktopPet pet;
     private readonly EventWaitHandle showRequest;
     private readonly System.Windows.Forms.Timer showTimer = new System.Windows.Forms.Timer { Interval = 200 };
     private int activeId;
@@ -72,11 +74,20 @@ internal sealed class ShakePanel : Form
         quietMenu = new ToolStripMenuItem("免打扰");
         quietMenu.Click += delegate { ChangeQuiet(!IsQuiet); };
         trayMenu.Items.Add(quietMenu);
+        petMenu = new ToolStripMenuItem("桌面宠物");
+        petMenu.Click += delegate
+        {
+            bool visible = !petMenu.Checked;
+            SetPetVisible(visible);
+            WithSettingsErrors(delegate { HeeloPreferences.SaveDesktopPetVisibility(visible); });
+        };
+        trayMenu.Items.Add(petMenu);
         trayMenu.Items.Add("打开面板", null, delegate { OpenPanel(); });
         trayMenu.Items.Add("打开设置", null, delegate { OpenSettings(); });
         trayMenu.Items.Add(new ToolStripSeparator());
         trayMenu.Items.Add("退出", null, delegate { Quit(); });
-        tray = new NotifyIcon { Text = OnlineUpdate.ProductName, Icon = SystemIcons.Application,
+        Icon = System.Drawing.Icon.ExtractAssociatedIcon(Application.ExecutablePath);
+        tray = new NotifyIcon { Text = OnlineUpdate.ProductName, Icon = Icon,
             ContextMenuStrip = trayMenu };
         tray.MouseDoubleClick += delegate(object sender, MouseEventArgs args)
         {
@@ -130,6 +141,21 @@ internal sealed class ShakePanel : Form
         {
             relay.Start(HeeloPreferences.ReadRelayAddress(AppDomain.CurrentDomain.BaseDirectory));
         });
+        bool showPet = true;
+        WithSettingsErrors(delegate { showPet = HeeloPreferences.ShowDesktopPet(); });
+        SetPetVisible(showPet);
+    }
+
+    private void SetPetVisible(bool visible)
+    {
+        if (visible && pet == null)
+        {
+            pet = new DesktopPet();
+            pet.Poked += SendPoke;
+        }
+        if (pet != null)
+            pet.Visible = visible;
+        petMenu.Checked = visible;
     }
 
     private void OpenPanel()
@@ -308,7 +334,12 @@ internal sealed class ShakePanel : Form
     {
         if (IsQuiet || exiting)
             return;
-        try { effect.Start(); }
+        try
+        {
+            effect.Start();
+            if (pet != null)
+                pet.Bounce(ShakeEffect.DurationMs);
+        }
         catch (Win32Exception error) { PlaybackError(error); }
         catch (InvalidOperationException error) { PlaybackError(error); }
     }
@@ -437,9 +468,14 @@ internal sealed class ShakePanel : Form
                 showTimer.Dispose();
                 relay.Dispose();
                 effect.Dispose();
+                if (pet != null)
+                    pet.Dispose();
                 tray.Visible = false;
                 tray.Dispose();
                 trayMenu.Dispose();
+                var appIcon = Icon;
+                Icon = null;
+                appIcon.Dispose();
                 if (IsHandleCreated)
                     ReleaseHotkey(activeId);
             }

@@ -29,6 +29,17 @@ internal static class HeeloPreferences
         SaveFlag(ReceiveName, receive);
     }
 
+    internal static bool ShowDesktopPet()
+    {
+        using (RegistryKey key = Registry.CurrentUser.OpenSubKey(RegistryPath))
+            return key == null || !Equals(key.GetValue("ShowDesktopPet"), 0);
+    }
+
+    internal static void SaveDesktopPetVisibility(bool visible)
+    {
+        SaveFlag("ShowDesktopPet", visible);
+    }
+
     internal static bool HasSeenTrayHint()
     {
         using (RegistryKey key = Registry.CurrentUser.OpenSubKey(RegistryPath))
